@@ -49,3 +49,7 @@ addopts = "--cov=app --cov-report=term-missing"
 markers = [
     "integration: marks tests requiring external network or GCP/OpenAI access",
 ]
+
+[[tool.mypy.overrides]]
+module = ["google.cloud", "google.cloud.*", "google.api_core", "google.api_core.*"]
+ignore_missing_imports = true
