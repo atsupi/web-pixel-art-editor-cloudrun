@@ -45,7 +45,7 @@ warn_unused_configs = true
 testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py"]
 pythonpath = ["."]
-addopts = "--cov=app --cov-report=term-missing"
+addopts = "--cov=app --cov-report=term-missing --cov-fail-under=80"
 markers = [
     "integration: marks tests requiring external network or GCP/OpenAI access",
 ]
