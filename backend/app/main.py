@@ -6,12 +6,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI
+from openai.types.responses import ResponseInputParam
+from openai.types.shared_params import Reasoning
 from pydantic import BaseModel
 
 from app.config import Settings, get_settings
@@ -160,13 +162,13 @@ def create_app() -> FastAPI:
     ) -> PixelArtData:
         examples = storage.list_all()
         input_items = build_generation_input(req.prompt, examples, req.few_shot_count)
-
+        reasoning: Reasoning = {"effort": "medium"}
         try:
             res = client.responses.parse(
                 model=settings.openai_model,
-                input=input_items,
+                input=cast(ResponseInputParam, input_items),
                 text_format=GeneratedPixelArt,
-                reasoning={"effort": "medium"},
+                reasoning=reasoning,
                 max_output_tokens=32768,
             )
         except Exception as exc:

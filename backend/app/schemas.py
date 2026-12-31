@@ -1,10 +1,12 @@
-from typing import Literal
-from pydantic import BaseModel, Field, field_validator
 import base64
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 
 class PixelArtData(BaseModel):
     """フロントエンドの src/utils/encoder.ts の PixelArtData と完全互換"""
+
     name: str = Field(..., min_length=1, max_length=100)
     comment: str = Field(default="", max_length=150)
     width: Literal[32] = 32
@@ -23,7 +25,7 @@ class PixelArtData(BaseModel):
 
     @field_validator("data")
     @classmethod
-    def validate_pixel_data_length(cls, v: str, info) -> str:
+    def validate_pixel_data_length(cls, v: str, info: ValidationInfo) -> str:
         if info.data.get("encoding") == "base64":
             raw = base64.b64decode(v)
             if len(raw) != 512:
@@ -43,20 +45,25 @@ class GenerateRequest(BaseModel):
 
 class GeneratedPixelArt(BaseModel):
     """視覚記号グリッド＋事前構図設計による高精度生成スキーマ"""
+
     name: str = Field(..., description="英語スネークケースの短いスプライト名 (例: blue_slime)")
     design_plan: str = Field(
         ...,
-        description="描画前の構図設計。左右対称性、外周の余白行数、輪郭の開始〜終了行、目やハイライトの具体的な座標(x, y)を記述する",
+        description="描画前の構図設計。左右対称性、外周の余白行数、輪郭の開始〜終了行、"
+        "目やハイライトの具体的な座標(x, y)を記述する",
     )
     palette: list[str] = Field(
         ...,
         min_length=16,
         max_length=16,
-        description="16色のHEXカラーコード。0:背景(#000000), 1:輪郭線(#111111), 2:メイン色, 3:影色, 4:ハイライト, 5:目の白(#FFFFFF), 6以降:装飾色",
+        description="16色のHEXカラーコード。0:背景(#000000), 1:輪郭線(#111111), "
+        "2:メイン色, 3:影色, 4:ハイライト, 5:目の白(#FFFFFF), 6以降:装飾色",
     )
     rows: list[str] = Field(
         ...,
         min_length=32,
         max_length=32,
-        description="32行分のASCIIピクセル行。各行は1文字ずつ半角スペースで区切った32個の記号(計63文字)。使用記号: '.'(0:背景), '#'(1:輪郭), 'M'(2:メイン色), 'S'(3:影), 'H'(4:ハイライト), 'W'(5:白/目), '6'〜'f'(6〜15)",
+        description="32行分のASCIIピクセル行。各行は1文字ずつ半角スペースで区切った32個の記号(計63文字)。"
+        "使用記号: '.'(0:背景), '#'(1:輪郭), 'M'(2:メイン色), 'S'(3:影), 'H'(4:ハイライト),"
+        "'W'(5:白/目), '6'〜'f'(6〜15)",
     )

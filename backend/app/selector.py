@@ -1,6 +1,8 @@
 import base64
 import json
 import re
+from typing import Any
+
 from app.schemas import StoredExample
 
 # 視覚記号とパレットインデックス(0〜15)のマッピング
@@ -22,7 +24,24 @@ SYMBOL_TO_IDX: dict[str, int] = {
     "e": 14,
     "f": 15,
 }
-IDX_TO_SYMBOL: list[str] = [".", "#", "M", "S", "H", "W", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+IDX_TO_SYMBOL: list[str] = [
+    ".",
+    "#",
+    "M",
+    "S",
+    "H",
+    "W",
+    "6",
+    "7",
+    "8",
+    "9",
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+]
 
 SYSTEM_PROMPT = """
 あなたは32x32ピクセルのドット絵を描くプロのピクセルアーティストです。
@@ -40,7 +59,8 @@ SYSTEM_PROMPT = """
 【rows の記述ルール（厳守）】
 - 32行の配列を出力します。
 - 各行は **32個の記号を半角スペース1つで区切った文字列** にします（例: ". . . . # # # # . . . ."）。
-- キャラクターや生き物（スライム等）は左右対称を意識し、外側を必ず '#'（輪郭線）で1ピクセル囲んでください。
+- キャラクターや生き物（スライム等）は左右対称を意識し、
+外側を必ず '#'（輪郭線）で1ピクセル囲んでください。
 - 目は左右対称の位置に 2x2 または 1x2 ピクセルで '#' と 'W' を使ってくっきり描いてください。
 """.strip()
 
@@ -116,9 +136,11 @@ def select_few_shots(prompt: str, examples: list[StoredExample], limit: int) -> 
     return [item[2] for item in scored[:limit]]
 
 
-def build_generation_input(prompt: str, examples: list[StoredExample], limit: int) -> list[dict]:
+def build_generation_input(
+    prompt: str, examples: list[StoredExample], limit: int
+) -> list[dict[str, Any]]:
     selected = select_few_shots(prompt, examples, limit)
-    items: list[dict] = [
+    items: list[dict[str, Any]] = [
         {
             "role": "system",
             "content": [{"type": "input_text", "text": SYSTEM_PROMPT}],
@@ -133,23 +155,30 @@ def build_generation_input(prompt: str, examples: list[StoredExample], limit: in
         assistant_msg = json.dumps(
             {
                 "name": ex.name,
-                "design_plan": ex.comment or "左右対称のシルエットに輪郭線とハイライト・目を配置した32x32スプライト",
+                "design_plan": ex.comment
+                or "左右対称のシルエットに輪郭線とハイライト・目を配置した32x32スプライト",
                 "palette": ex.palette,
                 "rows": base64_to_symbol_rows(ex.data),
             },
             ensure_ascii=False,
         )
-        items.append({
-            "role": "user",
-            "content": [{"type": "input_text", "text": user_msg}],
-        })
-        items.append({
-            "role": "assistant",
-            "content": [{"type": "output_text", "text": assistant_msg}],
-        })
+        items.append(
+            {
+                "role": "user",
+                "content": [{"type": "input_text", "text": user_msg}],
+            }
+        )
+        items.append(
+            {
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": assistant_msg}],
+            }
+        )
 
-    items.append({
-        "role": "user",
-        "content": [{"type": "input_text", "text": f"お題: {prompt}"}],
-    })
+    items.append(
+        {
+            "role": "user",
+            "content": [{"type": "input_text", "text": f"お題: {prompt}"}],
+        }
+    )
     return items
