@@ -82,6 +82,7 @@ def _build_test_app(
         storage_file=tmp_path / "examples.json",
     )
     monkeypatch.setenv("STATIC_DIR", static_dir)
+    get_settings.cache_clear()
     test_app = create_app()
     test_app.dependency_overrides[get_storage] = lambda: storage
     test_app.dependency_overrides[get_settings] = lambda: settings
