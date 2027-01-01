@@ -34,14 +34,14 @@ export function encodePixels(pixels: number[], format: EncodingFormat): string {
   // Base64: 2ピクセル(4bit x 2)を1バイトにパック (計512バイト)
   const bytes = new Uint8Array(512);
   for (let i = 0; i < 512; i++) {
-    const high = pixels[i * 2] & 0x0f;
-    const low = pixels[i * 2 + 1] & 0x0f;
+    const high = (pixels[i * 2] ?? 0) & 0x0f;
+    const low = (pixels[i * 2 + 1] ?? 0) & 0x0f;
     bytes[i] = (high << 4) | low;
   }
 
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+    binary += String.fromCharCode(bytes[i] ?? 0);
   }
   return btoa(binary);
 }

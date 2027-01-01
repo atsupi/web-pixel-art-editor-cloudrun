@@ -75,6 +75,8 @@ export function usePixelHistory(
       if (prev.past.length === 0) return prev;
 
       const previous = prev.past[prev.past.length - 1];
+      if (!previous) return prev; // 追加: number[] | undefined を number[] に絞り込み
+
       const nextPast = prev.past.slice(0, -1);
 
       return {
@@ -93,6 +95,7 @@ export function usePixelHistory(
       if (prev.future.length === 0) return prev;
 
       const [next, ...nextFuture] = prev.future;
+      if (!next) return prev; // 追加: number[] | undefined を number[] に絞り込み
 
       return {
         past: [...prev.past, prev.present],

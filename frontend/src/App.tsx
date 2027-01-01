@@ -79,16 +79,17 @@ export function App() {
     // 右クリックはどのツール選択中でも即座にスポイトとして動作
     if (e.button === 2) {
       e.preventDefault();
-      setSelectedColor(displayPixels[index]);
+      const picked = displayPixels[index];
+      if (picked !== undefined) setSelectedColor(picked);
       return;
     }
 
     if (tool === 'eyedropper') {
-      setSelectedColor(displayPixels[index]);
+      const picked = displayPixels[index];
+      if (picked !== undefined) setSelectedColor(picked);
       setTool('pen'); // 色を取得したらすぐ描けるようペンに戻す
       return;
     }
-
     if (tool === 'fill') {
       const filled = floodFill(pixels, index, selectedColor);
       commit(filled);
