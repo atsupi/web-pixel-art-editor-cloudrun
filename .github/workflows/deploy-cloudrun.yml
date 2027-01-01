@@ -1,0 +1,118 @@
+name: Deploy Cloud Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Execution action"
+        required: true
+        type: choice
+        default: "deploy"
+        options:
+          - deploy
+          - delete-service
+      use_openai_secret:
+        description: "Mount OPENAI_API_KEY from Secret Manager"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-cloudrun-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy to Cloud Run
+    if: ${{ inputs.action == 'deploy' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (WIF / OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Configure Docker auth for Artifact Registry
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build and push linux/amd64 image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.AR_REPO }}/${{ vars.CLOUD_RUN_SERVICE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          service: ${{ vars.CLOUD_RUN_SERVICE }}
+          region: ${{ vars.GCP_REGION }}
+          image: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.AR_REPO }}/${{ vars.CLOUD_RUN_SERVICE }}:${{ github.sha }}
+          env_vars: |
+            STATIC_DIR=/app/frontend/dist
+            STORAGE_BACKEND=gcs
+            GCS_BUCKET_NAME=${{ vars.GCS_BUCKET_NAME }}
+            GCS_PREFIX=pixel-art
+          secrets: ${{ inputs.use_openai_secret && format('OPENAI_API_KEY={0}:latest', vars.OPENAI_SECRET_NAME) || '' }}
+          flags: >-
+            --allow-unauthenticated
+            --port=8080
+            --service-account=${{ vars.RUNTIME_SERVICE_ACCOUNT }}
+            --min-instances=0
+            --max-instances=2
+            --concurrency=80
+            --timeout=300
+            --cpu=1
+            --memory=512Mi
+            --cpu-boost
+
+      - name: Verify deployed endpoints
+        run: |
+          SERVICE_URL="${{ steps.deploy.outputs.url }}"
+          echo "Deployed URL: ${SERVICE_URL}"
+          curl -sf --retry 5 --retry-delay 5 --retry-all-errors "${SERVICE_URL}/health"
+          echo ""
+          curl -sf --retry 3 --retry-delay 3 "${SERVICE_URL}/" | grep -qi "<!doctype html>"
+          echo "Post-deploy smoke check passed."
+
+  delete-service:
+    name: Delete Cloud Run Service
+    if: ${{ inputs.action == 'delete-service' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud (WIF / OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Delete Cloud Run service (keeps GCS data intact)
+        run: |
+          gcloud run services delete "${{ vars.CLOUD_RUN_SERVICE }}" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --region="${{ vars.GCP_REGION }}" \
+            --quiet
