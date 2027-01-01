@@ -7,9 +7,9 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
-from google.api_core.exceptions import NotFound  # pyright: ignore[reportMissingImports]
-from google.cloud import storage as gcs  # pyright: ignore[reportMissingImports]
 
+# from google.api_core.exceptions import NotFound  # pyright: ignore[reportMissingImports]
+# from google.cloud import storage as gcs  # pyright: ignore[reportMissingImports]
 from app.config import get_settings
 from app.schemas import PixelArtData, StoredExample
 
